@@ -93,6 +93,20 @@
                 width: auto;
             }
 
+            .model-selector input[type="checkbox"] {
+                flex-shrink: 0;
+                width: 16px;
+                height: 16px;
+                margin: 0;
+                cursor: pointer;
+                accent-color: #0969da;
+            }
+
+            .model-selector label[for="think-toggle-checkbox"] {
+                cursor: pointer;
+                user-select: none;
+            }
+
         #update-ollama-url-button {
             flex-shrink: 0;
             width: 38px;
@@ -943,6 +957,8 @@
             <select id="model-select">
                 <option value="">Loading models...</option>
             </select>
+            <input type="checkbox" id="think-toggle-checkbox" title="Enable or disable model thinking/reasoning mode">
+            <label for="think-toggle-checkbox">Think mode</label>
             <label id="api-label" for="ollama-url-input">API URL:</label>
             <input type="text" id="ollama-url-input">
             <button id="update-ollama-url-button" title="Update API URL and refresh model list">↻</button>
@@ -1055,6 +1071,7 @@
         const scrapeStatusElement = document.getElementById('scrape-status');
         const userInputHighlighter = document.getElementById('user-input-highlighter');
         const themeToggle = document.getElementById('theme-toggle-button');
+        const thinkToggleCheckbox = document.getElementById('think-toggle-checkbox');
         const prismLink = document.getElementById('prism-link');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         const url = window.location.href;
@@ -1080,6 +1097,7 @@
 
         try {
             systemPromptInput.value = localStorage.getItem('systemPrompt') || "";
+            thinkToggleCheckbox.checked = localStorage.getItem('thinkEnabled') === 'true'; // Default: off
             conversationHistoryUITemp = conversationHistoryUI();
             conversationHistoryUITemp.forEach((item) => {
                 let messageTemp = convertToDOM(item)[0];
@@ -1523,6 +1541,11 @@
 
         systemPromptInput.addEventListener('input', () => saveSystemPrompt(systemPromptInput.value.trim()));
 
+        thinkToggleCheckbox.addEventListener('change', () => {
+            try { localStorage.setItem('thinkEnabled', thinkToggleCheckbox.checked); } catch {}
+            console.log("Thinking mode:", thinkToggleCheckbox.checked ? "enabled" : "disabled");
+        });
+
         async function sendMessage() {
             userScrolledUp = false;
             const messageText = userInput.value.trim();
@@ -1643,7 +1666,7 @@
             const signal = currentStreamController.signal;
 
             try {
-                const requestBody = { model: selectedModel, messages: messagesForApiPayload, stream: true };
+                const requestBody = { model: selectedModel, messages: messagesForApiPayload, stream: true, think: thinkToggleCheckbox.checked };
                 console.log("Sending API Request:", JSON.stringify(requestBody, (k, v) => (k === 'images' && Array.isArray(v)) ? [`<${v.length} image(s)>`] : (k === 'content' && typeof v === 'string' && v.length > 500) ? v.substring(0, 250) + '...[truncated]...' + v.substring(v.length - 250) : v, 2));
                 const response = await fetch(`${OLLAMA_API_URL}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requestBody), signal }); // Pass the signal
                 if (!response.ok) {
