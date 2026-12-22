@@ -1072,6 +1072,7 @@
         // Constants
         const THINK_TAG_PLACEHOLDER_PREFIX = "%%THINK_BLOCK_ID_";
         const THINK_TAG_PLACEHOLDER_SUFFIX = "%%";
+        const MODEL_STORAGE_KEY = 'selectedModel';
 
         if (prefersDark) {
             document.body.classList.add('dark-theme');
@@ -1147,6 +1148,21 @@
                 option.textContent = model.name;
                 modelSelect.appendChild(option);
             });
+            restoreSavedModelSelection();
+        }
+
+        // Restore the model selection persisted in localStorage; reset it if no longer available.
+        function restoreSavedModelSelection() {
+            let savedModel = null;
+            try { savedModel = localStorage.getItem(MODEL_STORAGE_KEY); } catch { }
+            if (!savedModel) return;
+            const isAvailable = Array.from(modelSelect.options).some(opt => opt.value === savedModel);
+            if (isAvailable) {
+                modelSelect.value = savedModel;
+            } else {
+                try { localStorage.removeItem(MODEL_STORAGE_KEY); } catch { }
+                console.warn(`Saved model "${savedModel}" is not available anymore. Selection was reset to default.`);
+            }
         }
 
         function addCopyButtonsToCodeBlocks(parentElement) {
@@ -1825,7 +1841,14 @@
                 apiLabel.style.display = 'none';
             }
             if (urlParams.has('model')) {
-                modelSelect.value = urlParams.get('model');
+                const urlModel = urlParams.get('model');
+                const isAvailable = Array.from(modelSelect.options).some(opt => opt.value === urlModel);
+                if (isAvailable) {
+                    modelSelect.value = urlModel;
+                    try { localStorage.setItem(MODEL_STORAGE_KEY, urlModel); } catch { }
+                } else {
+                    console.warn(`Model "${urlModel}" from URL parameter is not available. Keeping current selection.`);
+                }
             }
             if (urlParams.has('q')) {
                 userInput.value = urlParams.get('q');
